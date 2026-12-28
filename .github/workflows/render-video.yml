@@ -1,0 +1,44 @@
+name: Build Blender educational video
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Blender, FFmpeg and fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg fonts-dejavu-core
+          blender --version
+          ffmpeg -version | head -n 1
+
+      - name: Render the video
+        run: |
+          mkdir -p output
+          blender -b -t 2 --python scripts/render_earth.py
+
+      - name: Verify MP4
+        run: |
+          test -s output/earth_without_rotation.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 output/earth_without_rotation.mp4
+
+      - name: Upload finished video
+        uses: actions/upload-artifact@v4
+        with:
+          name: earth-without-rotation-video
+          path: |
+            output/earth_without_rotation.mp4
+            output/earth_no_rotation.blend
+          if-no-files-found: error
+          retention-days: 14
